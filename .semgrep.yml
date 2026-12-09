@@ -1,0 +1,51 @@
+# Власні правила Semgrep для навчального проєкту (базовий набір SAST).
+# Доповнюють реєстр p/python і p/flask, запуск: semgrep --config .semgrep.yml --config p/python --config p/flask
+rules:
+  - id: python-fstring-sql
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Рядок SQL формується f-рядком із недовіреними даними — ризик SQL-ін'єкції (CWE-89).
+      Використовуйте параметризовані запити з «?».
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 Injection"
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.execute(f"...{$X}...")
+          - pattern: |
+              $SQL = f"...{$X}..."
+              ...
+              $CUR.execute($SQL)
+
+  - id: flask-unescaped-html-response
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Параметр запиту повертається у відповіді без екранування — відображений XSS (CWE-79).
+      Використовуйте шаблони Jinja2 з автоекрануванням або markupsafe.escape().
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: "A03:2021 Injection"
+    patterns:
+      - pattern: return f"...{request.args.get(...)}..."
+
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "Flask запущено з debug=True — витік трас стеку й інтерактивна консоль (CWE-489)."
+    metadata: {cwe: "CWE-489: Active Debug Code"}
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: hardcoded-secret-default
+    languages: [python]
+    severity: WARNING
+    message: "Жорстко закодований секрет за замовчуванням (CWE-798). Зберігайте секрети лише в ENV/секретах CI."
+    metadata: {cwe: "CWE-798: Hard-coded Credentials"}
+    pattern-either:
+      - patterns:
+          - pattern: os.environ.get("$K", "...")
+          - metavariable-regex:
+              metavariable: $K
+              regex: (?i).*(secret|password|passwd|pwd|token|api[_-]?key|private[_-]?key).*
+      - pattern: $APP.secret_key = "..."
