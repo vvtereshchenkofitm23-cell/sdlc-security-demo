@@ -1,0 +1,44 @@
+name: DAST (ZAP Baseline)
+# Динамічне тестування безпеки працюючого застосунку (етап DevSecOps «Test»).
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Запуск застосунку
+        run: |
+          pip install -r requirements.txt
+          python src/db.py
+          nohup flask --app src/app.py run --host=0.0.0.0 --port=5000 > flask.log 2>&1 &
+          for i in $(seq 1 15); do curl -sf http://127.0.0.1:5000/ >/dev/null && break; sleep 2; done
+          curl -s -o /dev/null -w "app: %{http_code}\n" http://127.0.0.1:5000/
+
+      - name: ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.13.0
+        with:
+          target: 'http://127.0.0.1:5000'
+          cmd_options: '-a'
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-baseline
+
+      - name: Артефакт звіту ZAP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: |
+            report_html.html
+            report_md.md
+          if-no-files-found: ignore
