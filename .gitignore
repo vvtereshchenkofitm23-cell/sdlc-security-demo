@@ -1,0 +1,18 @@
+
+# Python
+__pycache__/
+*.pyc
+.env
+.venv/
+.env.local
+instance/
+*.sqlite3
+*.log
+security.log
+# Node / misc
+node_modules/
+# OS
+.DS_Store
+# Reports
+reports/
+coverage/
