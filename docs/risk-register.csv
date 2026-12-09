@@ -1,7 +1,7 @@
 Risk ID,Threat,STRIDE,OWASP,Likelihood,Impact,Severity,Owner,Issue,Status,Remediation
-R1,SQL Injection у /search,Tampering/EoP,A03 Injection,High,High,Critical,Dev,—,Open,Параметризувати запити
-R2,Reflected XSS у /echo,Information Disclosure,A03 Injection,Medium,High,High,Dev,—,Open,Екранувати вивід + CSP
-R3,Weak auth (паролі відкритим текстом),Spoofing,A07 Auth Failures,High,High,Critical,Dev,—,Open,Хешувати паролі (PBKDF2) + захищені cookie
-R4,Вразливі залежності,Tampering,A06 Vulnerable Components,Medium,Medium,High,DevOps,—,Open,pip-audit у CI; оновлення пакетів
-R5,Хибна конфігурація,Information Disclosure,A05 Misconfiguration,Medium,Medium,Medium,DevOps,—,Open,Заголовки безпеки; debug off; секрет лише з ENV
-R6,Відсутність анти-CSRF захисту форм,Spoofing/Tampering,A01 Broken Access Control,Medium,Medium,Medium,Dev,—,Open,Анти-CSRF токен для форм POST
+R1,SQL Injection у /search,Tampering/EoP,A03 Injection,High,High,Critical,Dev,#1,Closed,Параметризовані запити (FIX #1)
+R2,Reflected XSS у /echo,Information Disclosure,A03 Injection,Medium,High,High,Dev,#2,Closed,Екранування виводу + CSP (FIX #2/#4)
+R3,Weak auth (паролі відкритим текстом),Spoofing,A07 Auth Failures,High,High,Critical,Dev,#3,Closed,PBKDF2 із сіллю + захищені cookie (FIX #3)
+R4,Вразливі залежності,Tampering,A06 Vulnerable Components,Medium,Medium,High,DevOps,#5,Monitored,pip-audit у CI; оновлення за появою CVE
+R5,Хибна конфігурація,Information Disclosure,A05 Misconfiguration,Medium,Medium,Medium,DevOps,#4,Closed,Заголовки безпеки; debug off; секрет лише з ENV; банер без версії (FIX #4/#5)
+R6,Відсутність анти-CSRF захисту форм,Spoofing/Tampering,A01 Broken Access Control,Medium,Medium,Medium,Dev,#6,Closed,Анти-CSRF токен у сесії для форм POST (FIX #7)
