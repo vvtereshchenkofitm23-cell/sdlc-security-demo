@@ -1,0 +1,76 @@
+name: SAST
+# Статичне тестування безпеки коду і залежностей на кожен push / PR (етап DevSecOps «Build»).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # для вивантаження SARIF у вкладку Security → Code scanning
+
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Встановлення інструментів
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "bandit[sarif]==1.7.9" semgrep==1.188.0
+
+      - name: Semgrep (власні правила + реєстри p/python, p/flask)
+        run: |
+          semgrep scan --config .semgrep.yml --config p/python --config p/flask \
+            --sarif --output semgrep.sarif src || true
+          semgrep scan --config .semgrep.yml --config p/python --config p/flask \
+            --text src | tee semgrep.txt || true
+
+      - name: Bandit
+        run: |
+          bandit -r src -f sarif -o bandit.sarif || true
+          bandit -r src -f txt -o bandit.txt || true
+
+      - name: pip-audit (залежності)
+        run: |
+          pip-audit -r requirements.txt -f sarif -o pip-audit.sarif || true
+          pip-audit -r requirements.txt -f columns | tee pip-audit.txt || true
+
+      - name: Контроль якості (gate) — падіння білда на блокувальних знахідках
+        # Власні правила рівня ERROR зупиняють конвеєр: baseline → червоний,
+        # виправлена версія → зелений. Решта кроків нижче мають if: always().
+        run: semgrep scan --config .semgrep.yml --error --quiet src
+
+      - name: Короткий підсумок
+        if: always()
+        run: |
+          echo "## Звіт SAST" >> $GITHUB_STEP_SUMMARY
+          echo '### Semgrep' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY; tail -n 25 semgrep.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null; echo '```' >> $GITHUB_STEP_SUMMARY
+          echo '### Bandit' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY; tail -n 20 bandit.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null; echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Вивантаження SARIF у Code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+        continue-on-error: true
+
+      - name: Артефакти (звіти сканерів)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-reports
+          path: |
+            semgrep.sarif
+            semgrep.txt
+            bandit.sarif
+            bandit.txt
+            pip-audit.sarif
+            pip-audit.txt
